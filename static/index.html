@@ -379,7 +379,18 @@ async function fetchJSON(url) {
 
 function fmtTime(iso) {
   if (!iso) return '—';
-  const d = new Date(iso.replace(' ', 'T'));
+  // 兼容三种格式：
+  //   ISO + Z 后缀:        "2025-01-01T15:00:00.000Z"        (新格式, UTC)
+  //   ISO + 时区偏移:      "2025-01-01T15:00:00+08:00"       (新格式)
+  //   旧的本地无时区格式:  "2025-01-01 15:00:00"             (历史数据)
+  let d;
+  const s = String(iso);
+  if (s.includes('T') || /[Z]$/i.test(s) || /[+-]\d{2}:?\d{2}$/.test(s)) {
+    d = new Date(s);  // 标准 ISO，浏览器自动按 UTC/时区解析并转本地
+  } else {
+    // 旧格式 "YYYY-MM-DD HH:MM:SS" — 当作 UTC 处理（避免歧义）
+    d = new Date(s.replace(' ', 'T') + 'Z');
+  }
   return d.toLocaleString('zh-CN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' });
 }
 

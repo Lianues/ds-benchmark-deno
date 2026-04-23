@@ -1,167 +1,163 @@
-# DeepSeek API 性能监控（Deno 版）
+# DeepSeek API 性能监控（Deno Deploy 版）
 
-> **同等功能的 Python 项目在 `../ds-benchmark/`**
->
-> 这是用 TypeScript + Deno 重写的版本，零依赖管理（不用 pip/venv），单文件可执行部署。
+部署到 [Deno Deploy](https://deno.com/deploy) 的无服务器版本。
 
-## ✨ 特性
-
-- ⚡ **零依赖管理** — Deno 原生支持 TypeScript、`fetch`、`Deno.serve`，全部内置
-- 🚀 **流式 API 测量** — 真实测量首字时间 (TTFT)、内容 TPS、思维链 TPS
-- 📊 **可视化仪表盘** — 4 个图表 + 卡片 + 24h 统计 + 历史表格
-- 🔄 **定时并发测试** — 默认每 10 分钟，两个模型并行各 3 次（共 6 个并发请求）
-- 💾 **SQLite 持久化** — 数据本地存储，重启不丢
-- 🎨 **明暗主题自适应** — 跟随系统
+- 🚀 **零运维** — Deno Deploy 全球边缘网络
+- ⏰ **Deno Cron 调度** — 平台级 cron，无需后台进程
+- 💾 **Deno KV 存储** — 内置键值数据库，免费额度 1GB
+- 🌍 **浏览器时区** — 时间戳全部 UTC ISO 8601，前端按浏览器本地时区显示
+- 🆓 **免费部署** — Deno Deploy 免费版可跑（cron + KV 都包含）
 
 ## 📦 文件结构
 
 ```
-ds-benchmark-deno/
-├── deno.json          # Deno 配置 + 任务
-├── main.ts            # 入口
-├── core.ts            # 流式 API 调用 + 性能指标计算
-├── database.ts        # SQLite 操作（@db/sqlite）
-├── scheduler.ts       # 定时调度器
-├── server.ts          # HTTP 服务器（Deno.serve）
+ds-benchmark-deploy/
+├── deno.json          # Deno 配置
+├── main.ts            # 入口（Deno.serve + Deno.cron）
+├── core.ts            # 流式 API 调用 + 性能指标
+├── kv.ts              # Deno KV 数据层
+├── cron.ts            # 调度任务逻辑
 ├── static/
 │   └── index.html     # 仪表盘前端
-├── data/
-│   └── benchmark.db   # SQLite 数据库（自动创建）
-├── .env.example
 └── README.md
 ```
 
-## 🛠 安装 Deno
+## 🚀 部署到 Deno Deploy
+
+### 方式 A：通过 GitHub（推荐）
+
+1. **推送代码到 GitHub**
+   ```bash
+   cd ds-benchmark-deploy
+   git init
+   git add .
+   git commit -m "Initial deploy"
+   git branch -M main
+   git remote add origin https://github.com/YOUR_NAME/ds-benchmark-deploy.git
+   git push -u origin main
+   ```
+
+2. **在 Deno Deploy 创建项目**
+   - 打开 <https://dash.deno.com>
+   - 点 "New Project" → 选 "Deploy from GitHub"
+   - 选刚才的 repo
+   - **Entrypoint**: `main.ts`
+   - **Install Step**: 留空
+   - 点 "Create & Deploy"
+
+3. **配置环境变量**
+   - 进入项目 → **Settings** → **Environment Variables**
+   - 添加：
+     - `DS_API_KEY` = `sk-你的key`
+     - （可选）`CRON_SCHEDULE` = `*/10 * * * *`（cron 表达式）
+     - （可选）`PARALLEL` = `3`
+   - 保存后会自动重新部署
+
+4. **首次手动触发测试（可选）**
+   ```
+   GET https://你的项目.deno.dev/api/run-now
+   ```
+   （否则要等到下个 cron 时间点才有数据）
+
+5. **打开仪表盘**
+   ```
+   https://你的项目.deno.dev/
+   ```
+
+### 方式 B：通过 deployctl 命令行
 
 ```bash
-# Windows (PowerShell)
-irm https://deno.land/install.ps1 | iex
+deno install -A jsr:@deno/deployctl --global
 
-# macOS / Linux
-curl -fsSL https://deno.land/install.sh | sh
+cd ds-benchmark-deploy
+deployctl deploy --project=ds-benchmark --prod main.ts
+
+# 设置环境变量后会自动重新部署
 ```
 
-要求 **Deno 1.40+**（用了 `--env-file` 和 `import.meta.dirname`）。
+## 🏃 本地开发
 
-## 🚀 启动
+本地也能跑（Deno 1.40+），但要明白：
+- **Deno KV 本地** = SQLite 文件 (`.deno/kv` 或临时目录)
+- **Deno Cron 本地** = 本地 setTimeout 模拟
 
 ```bash
-cd ds-benchmark-deno
+# 本地启动（需要先 export DS_API_KEY）
+export DS_API_KEY=sk-xxxx
+deno task dev   # 自动重启
 
-# 1. 配置 API Key
-cp .env.example .env
-# 编辑 .env: DS_API_KEY=sk-xxxxxxxx
-
-# 2. 启动
-deno task start
+# 打开 http://localhost:8000  (Deno.serve 默认端口)
 ```
 
-打开 <http://localhost:8088> 查看仪表盘。
+## ⚙ 环境变量
 
-## 🔧 命令
-
-```bash
-# 默认启动
-deno task start
-
-# 自定义参数
-deno task start --port 8080 --interval 5
-
-# 不立即测试（等下个周期）
-deno task start --no-immediate
-
-# 只测一次，不开 web（开发用）
-deno task start --port 0  # 端口为 0 ... 不支持，请用 Python 版
-
-# 开发模式（文件改动自动重启）
-deno task dev
-```
-
-## ⚙ 命令行选项
-
-| 选项 | 默认 | 说明 |
+| 变量 | 默认 | 说明 |
 |------|------|------|
-| `-k, --api-key` | 从 `.env` 读 | DeepSeek API Key |
-| `-p, --port` | 8088 | Web 端口 |
-| `-i, --interval` | 10 | 测试间隔（分钟） |
-| `--parallel` | 3 | 每模型并行调用数 |
-| `--no-immediate` | false | 启动时不立即测试 |
-| `--prompt` | 内置散文 prompt | 自定义测试 prompt |
-| `-h, --help` | — | 显示帮助 |
+| `DS_API_KEY` | — | DeepSeek API Key（必需） |
+| `CRON_SCHEDULE` | `*/10 * * * *` | Cron 表达式（[语法](https://crontab.guru/)） |
+| `PARALLEL` | `3` | 每模型并行调用数 |
 
-## 🌐 部署到 VPS
+## 🌐 API 路由
 
-```bash
-# 1. 上传代码
-scp -r ds-benchmark-deno user@vps:~/
+| 路径 | 说明 |
+|------|------|
+| `GET /` | 仪表盘 HTML |
+| `GET /api/run-now` | 手动触发一次测试（异步） |
+| `GET /api/status` | 调度器状态 |
+| `GET /api/latest` | 各模型最新一批结果 |
+| `GET /api/batches?model=&limit=200` | 批次历史 |
+| `GET /api/runs?batch_id=xxx` | 批次详情 |
+| `GET /api/stats?model=&hours=24` | N 小时统计 |
+| `GET /api/chart-data?hours=24` | 图表数据 |
 
-# 2. SSH 到 VPS，安装 Deno（如未装）
-curl -fsSL https://deno.land/install.sh | sh
+## ⏰ Cron 表达式示例
 
-# 3. 配置
-cd ~/ds-benchmark-deno
-cp .env.example .env
-nano .env  # 填 DS_API_KEY
+| 表达式 | 含义 |
+|--------|------|
+| `*/10 * * * *` | 每 10 分钟（默认） |
+| `*/5 * * * *` | 每 5 分钟 |
+| `0 * * * *` | 每小时整点 |
+| `0 */2 * * *` | 每 2 小时 |
+| `0 0 * * *` | 每天 0 点 (UTC) |
 
-# 4. 用 tmux 后台运行
-tmux new -s ds-benchmark
-deno task start
-# Ctrl+B 然后 D 离开 tmux 不停止服务
-# tmux attach -t ds-benchmark 重新进入
-```
+> ⚠️ Deno Deploy 的 cron 用 **UTC 时区**。
 
-或者用 systemd / pm2 / docker 等方式管理。
+## 💰 Deno Deploy 免费额度
 
-## 🔐 权限说明
+| 资源 | 免费额度 |
+|------|---------|
+| 请求数 | 1,000,000/月 |
+| Cron 调用 | 包含在请求数内 |
+| KV 存储 | 1GB |
+| KV 读取 | 15M/月 |
+| KV 写入 | 1M/月 |
 
-`deno task start` 实际执行：
+每 10 分钟跑一次测试 = 144 次/天 = 4,320 次/月，完全在免费范围内。
 
-```
-deno run \
-  --allow-net \           # 访问 DeepSeek API + 监听端口
-  --allow-read \          # 读静态文件 + 数据库
-  --allow-write \         # 写数据库
-  --allow-env \           # 读环境变量
-  --allow-ffi \           # SQLite native binding
-  --env-file=.env \       # 加载 .env
-  main.ts
-```
+## 🆚 与其他版本对比
 
-如果不想给那么宽的权限，可以收紧：
-- `--allow-net=api.deepseek.com,0.0.0.0:8088`
-- `--allow-read=./static,./data,./.env`
-- `--allow-write=./data`
-
-## 🆚 与 Python 版的差异
-
-| 项 | Python 版 | Deno 版 |
-|----|----------|---------|
-| 运行时 | Python 3.9+ | Deno 1.40+ |
-| 依赖 | `pip install httpx rich` | 零（@db/sqlite 自动下载） |
-| HTTP 客户端 | httpx (流式) | 原生 fetch + ReadableStream |
-| HTTP 服务器 | http.server (ThreadingMixIn) | Deno.serve |
-| 数据库 | sqlite3 (标准库) | @db/sqlite (jsr) |
-| 调度器 | threading + ThreadPoolExecutor | setTimeout + Promise.all |
-| 并发模型 | 多线程 | 单线程事件循环 |
-| 数据库文件 | 100% 兼容（同 schema） | 100% 兼容（同 schema） |
-
-✅ 两个版本可以共用同一个 `benchmark.db` 数据库（仅切换运行时）。
+| 项 | Python (`ds-benchmark/`) | Deno 自托管 (`ds-benchmark-deno/`) | **Deno Deploy (`ds-benchmark-deploy/`)** |
+|----|--------------------------|------------------------------------|----------------------------------------|
+| 运行平台 | VPS | VPS | **Deno Deploy** |
+| 数据库 | SQLite (本地) | SQLite (本地) | **Deno KV (云端)** |
+| 调度器 | threading + sleep | setTimeout | **Deno.cron** |
+| 部署 | tmux + python3 | tmux + deno | **git push** |
+| 运维 | 自己管 | 自己管 | **零运维** |
+| 持久化 | 文件 | 文件 | KV 全球复制 |
 
 ## 🐛 故障排查
 
-**Q: 启动报 `Module not found "@db/sqlite"`**
-A: 第一次运行 Deno 会自动下载，需要联网。如果在墙内可设代理：
-```bash
-export HTTPS_PROXY=http://127.0.0.1:7890
-deno task start
-```
+**Q: 部署后没数据？**
+A: cron 要等到下个时间点才会触发。可以先访问 `/api/run-now` 手动跑一次。
 
-**Q: SQLite 报权限错误**
-A: 确保 `data/` 目录可写。
+**Q: 报错 `DS_API_KEY 未设置`？**
+A: 在 Deno Deploy Dashboard → Settings → Environment Variables 添加。
 
-**Q: Ctrl+C 卡住**
-A: 正常情况下应该 1 秒内退出。如果卡住，可强制 `kill -9`。
+**Q: 时间显示不对？**
+A: 数据全部用 UTC ISO 存储，前端 `fmtTime()` 会自动转浏览器本地时区。如果还有问题，清浏览器缓存。
 
-## 📝 License
+**Q: Cron 没按时触发？**
+A: 检查 cron 表达式是否合法（用 [crontab.guru](https://crontab.guru/) 验证）。Deno Deploy 用 UTC 时区。
 
-MIT
+**Q: KV 数据怎么清空？**
+A: Deno Deploy Dashboard → 项目 → KV 标签页 → 可以浏览/删除。
