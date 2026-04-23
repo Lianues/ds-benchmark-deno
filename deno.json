@@ -14,7 +14,7 @@
     "singleQuote": false
   },
   "deploy": {
-    "project": "ds-benchmark",
+    "project": "dsapi",
     "entrypoint": "main.ts",
     "exclude": ["**/node_modules", ".git"]
   }
