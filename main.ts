@@ -1,12 +1,12 @@
 /**
  * Deno Deploy 入口
  *
- *   - Deno.cron("benchmark", "*/10 * * * *", ...)  — 每 10 分钟自动跑测试
+ *   - Deno.cron("benchmark", "* /10 * * * *", ...)  — 每 10 分钟自动跑测试
  *   - Deno.serve(...)                              — 提供仪表盘 + REST API
  *
  * 环境变量（在 Deno Deploy Dashboard 配置）:
  *   DS_API_KEY  — DeepSeek API Key (必需)
- *   CRON_SCHEDULE — 可选，自定义 cron 表达式（默认 "*/10 * * * *"，每 10 分钟）
+ *   CRON_SCHEDULE — 可选，自定义 cron 表达式（默认每 10 分钟）
  *   PARALLEL    — 可选，每模型并行调用数（默认 3）
  */
 
